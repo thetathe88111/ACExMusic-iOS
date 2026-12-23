@@ -1,0 +1,18 @@
+{
+  "name": "ACExMusic",
+  "short_name": "ACExMusic",
+  "description": "ACExMusic — Apple-inspired Rose Aesthetic & Glassmorphic Music Player",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "./icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
