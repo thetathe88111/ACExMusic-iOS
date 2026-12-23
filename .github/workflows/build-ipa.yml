@@ -1,0 +1,87 @@
+name: Build ACExMusic iOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare iOS & www folders
+        run: |
+          mkdir -p ios/Assets.xcassets/AppIcon.appiconset www
+          cp index.html styles.css app.js icon.jpg www/
+          cp icon.jpg ios/Assets.xcassets/AppIcon.appiconset/icon.jpg
+          cat << 'EOF' > ios/Assets.xcassets/AppIcon.appiconset/Contents.json
+          {
+            "images": [{ "filename": "icon.jpg", "idiom": "universal", "platform": "ios", "size": "1024x1024" }],
+            "info": { "author": "xcode", "version": 1 }
+          }
+          EOF
+          cat << 'EOF' > ios/ACExMusicApp.swift
+          import SwiftUI
+          import WebKit
+
+          @main
+          struct ACExMusicApp: App {
+              var body: some Scene {
+                  WindowGroup {
+                      ACExWebView().ignoresSafeArea().background(Color.black).preferredColorScheme(.dark)
+                  }
+              }
+          }
+
+          struct ACExWebView: UIViewRepresentable {
+              func makeUIView(context: Context) -> WKWebView {
+                  let config = WKWebViewConfiguration()
+                  config.allowsInlineMediaPlayback = true
+                  config.mediaTypesRequiringUserActionForPlayback = []
+                  let webView = WKWebView(frame: .zero, configuration: config)
+                  webView.isOpaque = false
+                  webView.backgroundColor = .black
+                  webView.scrollView.backgroundColor = .black
+                  webView.scrollView.contentInsetAdjustmentBehavior = .never
+                  webView.scrollView.bounces = false
+                  if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "www") {
+                      webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+                  }
+                  return webView
+              }
+              func updateUIView(_ uiView: WKWebView, context: Context) {}
+          }
+          EOF
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Unsigned iOS App
+        run: |
+          xcodebuild \
+            -project ACExMusic.xcodeproj \
+            -scheme ACExMusic \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            build
+
+      - name: Package ACExMusic.ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ACExMusic.app Payload/
+          zip -qry ACExMusic.ipa Payload
+
+      - name: Upload ACExMusic.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ACExMusic-ipa
+          path: ACExMusic.ipa
